@@ -1,0 +1,1642 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shadow Enigma</title>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      font-family: 'Courier New', monospace;
+      background: #0a0a0a;
+      color: #999;
+      overflow: auto;
+    }
+
+    .app-container {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, #0a0a0a 0%, #1a0a0a 50%, #0a0a0a 100%);
+      position: relative;
+      overflow: auto;
+    }
+
+    .noise-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 5%;
+      animation: fadeIn 0.5s ease-in;
+    }
+
+    .screen.active {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes glitch {
+      0%, 100% { text-shadow: 2px 2px #8b0000, -2px -2px #4a0000; }
+      25% { text-shadow: -2px 2px #8b0000, 2px -2px #4a0000; }
+      50% { text-shadow: 2px -2px #8b0000, -2px 2px #4a0000; }
+      75% { text-shadow: -2px -2px #8b0000, 2px 2px #4a0000; }
+    }
+
+    .title {
+      font-size: 4em;
+      color: #8b0000;
+      text-align: center;
+      margin-bottom: 0.3em;
+      animation: glitch 3s infinite;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 1.2em;
+      color: #666;
+      text-align: center;
+      margin-bottom: 3em;
+      letter-spacing: 0.2em;
+    }
+
+    .menu-button {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 1em 3em;
+      margin: 0.5em;
+      font-size: 1.2em;
+      cursor: pointer;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.1em;
+      transition: all 0.3s ease;
+      text-transform: uppercase;
+      min-width: 250px;
+    }
+
+    .menu-button:hover {
+      background: #2a2a2a;
+      border-color: #8b0000;
+      color: #8b0000;
+      box-shadow: 0 0 20px rgba(139, 0, 0, 0.3);
+    }
+
+    .menu-button:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .game-hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 2em;
+      display: flex;
+      justify-content: space-between;
+      background: linear-gradient(180deg, rgba(10, 10, 10, 0.9) 0%, transparent 100%);
+      z-index: 100;
+    }
+
+    .hud-item {
+      font-size: 1.2em;
+      color: #999;
+      letter-spacing: 0.1em;
+    }
+
+    .hud-value {
+      color: #8b0000;
+      font-weight: bold;
+    }
+
+    .timer {
+      font-size: 2em;
+      color: #8b0000;
+    }
+
+    .timer.warning {
+      animation: pulse 0.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .puzzle-container {
+      background: #0f0f0f;
+      border: 3px solid #333;
+      padding: 3em;
+      max-width: 800px;
+      margin: 2em auto;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .puzzle-title {
+      font-size: 2em;
+      color: #8b0000;
+      text-align: center;
+      margin-bottom: 1em;
+      letter-spacing: 0.15em;
+    }
+
+    .puzzle-question {
+      font-size: 1.3em;
+      color: #ccc;
+      margin-bottom: 2em;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    .answer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1em;
+      margin-top: 2em;
+    }
+
+    .answer-button {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 1.5em;
+      font-size: 1.1em;
+      cursor: pointer;
+      font-family: 'Courier New', monospace;
+      transition: all 0.3s ease;
+      min-height: 80px;
+    }
+
+    .answer-button:hover {
+      background: #2a2a2a;
+      border-color: #666;
+      transform: translateY(-2px);
+    }
+
+    .answer-button.correct {
+      border-color: #8b0000;
+      background: #2a0a0a;
+      color: #8b0000;
+    }
+
+    .answer-button.wrong {
+      border-color: #444;
+      background: #0a0a0a;
+      opacity: 0.3;
+    }
+
+    .enemy-container {
+      text-align: center;
+      margin-bottom: 2em;
+    }
+
+    .enemy-name {
+      font-size: 1.5em;
+      color: #8b0000;
+      margin-bottom: 0.5em;
+      letter-spacing: 0.1em;
+    }
+
+    .health-bar {
+      width: 100%;
+      max-width: 400px;
+      height: 30px;
+      background: #1a1a1a;
+      border: 2px solid #333;
+      margin: 0 auto;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .health-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #8b0000 0%, #4a0000 100%);
+      transition: width 0.5s ease;
+      position: relative;
+    }
+
+    .health-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+      font-size: 0.9em;
+      z-index: 1;
+      text-shadow: 1px 1px 2px #000;
+    }
+
+    .damage-text {
+      position: fixed;
+      font-size: 3em;
+      font-weight: bold;
+      color: #8b0000;
+      animation: damageFloat 1s ease-out forwards;
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    @keyframes damageFloat {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-100px); }
+    }
+
+    .settings-panel {
+      background: #0f0f0f;
+      border: 3px solid #333;
+      padding: 3em;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .setting-row {
+      margin-bottom: 2em;
+    }
+
+    .setting-label {
+      font-size: 1.2em;
+      color: #999;
+      margin-bottom: 0.5em;
+      display: block;
+      letter-spacing: 0.1em;
+    }
+
+    .setting-control {
+      display: flex;
+      align-items: center;
+      gap: 1em;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      height: 8px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      background: #8b0000;
+      cursor: pointer;
+      border: 2px solid #333;
+    }
+
+    .toggle-button {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 0.8em 2em;
+      cursor: pointer;
+      font-family: 'Courier New', monospace;
+      font-size: 1em;
+      transition: all 0.3s ease;
+    }
+
+    .toggle-button.active {
+      background: #2a0a0a;
+      border-color: #8b0000;
+      color: #8b0000;
+    }
+
+    select {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 0.8em;
+      font-family: 'Courier New', monospace;
+      font-size: 1em;
+      flex: 1;
+    }
+
+    .ending-screen {
+      text-align: center;
+    }
+
+    .ending-title {
+      font-size: 3em;
+      margin-bottom: 0.5em;
+      letter-spacing: 0.15em;
+    }
+
+    .ending-title.good {
+      color: #8b0000;
+    }
+
+    .ending-title.bad {
+      color: #333;
+      animation: glitch 2s infinite;
+    }
+
+    .ending-description {
+      font-size: 1.3em;
+      color: #999;
+      line-height: 1.8;
+      margin-bottom: 2em;
+      max-width: 600px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .stats-container {
+      background: #0f0f0f;
+      border: 2px solid #333;
+      padding: 2em;
+      margin: 2em auto;
+      max-width: 500px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 1em;
+      font-size: 1.1em;
+    }
+
+    .pattern-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1em;
+      margin: 2em 0;
+    }
+
+    .pattern-cell {
+      aspect-ratio: 1;
+      background: #1a1a1a;
+      border: 2px solid #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2em;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .pattern-cell:hover {
+      background: #2a2a2a;
+      border-color: #666;
+    }
+
+    .pattern-cell.active {
+      background: #2a0a0a;
+      border-color: #8b0000;
+      color: #8b0000;
+    }
+
+    .symbol-options {
+      display: flex;
+      justify-content: center;
+      gap: 1em;
+      margin-top: 2em;
+      flex-wrap: wrap;
+    }
+
+    .symbol-button {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 1em 2em;
+      font-size: 1.5em;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      min-width: 80px;
+    }
+
+    .symbol-button:hover {
+      background: #2a2a2a;
+      border-color: #666;
+    }
+
+    .symbol-button.selected {
+      background: #2a0a0a;
+      border-color: #8b0000;
+      color: #8b0000;
+    }
+
+    .back-button {
+      position: fixed;
+      top: 2em;
+      right: 2em;
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 0.8em 2em;
+      cursor: pointer;
+      font-family: 'Courier New', monospace;
+      font-size: 1em;
+      z-index: 101;
+      transition: all 0.3s ease;
+    }
+
+    .back-button:hover {
+      background: #2a2a2a;
+      border-color: #8b0000;
+      color: #8b0000;
+    }
+
+    .memory-sequence {
+      display: flex;
+      justify-content: center;
+      gap: 1em;
+      margin: 2em 0;
+      flex-wrap: wrap;
+    }
+
+    .memory-item {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      padding: 1em;
+      font-size: 1.5em;
+      min-width: 60px;
+      text-align: center;
+    }
+
+    .memory-item.flash {
+      background: #2a0a0a;
+      border-color: #8b0000;
+      color: #8b0000;
+    }
+
+    .input-field {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 1em;
+      font-family: 'Courier New', monospace;
+      font-size: 1.2em;
+      width: 100%;
+      max-width: 400px;
+      margin: 2em auto;
+      display: block;
+      text-align: center;
+    }
+
+    .submit-button {
+      background: #1a1a1a;
+      border: 2px solid #333;
+      color: #999;
+      padding: 1em 3em;
+      font-size: 1.2em;
+      cursor: pointer;
+      font-family: 'Courier New', monospace;
+      transition: all 0.3s ease;
+      display: block;
+      margin: 1em auto;
+    }
+
+    .submit-button:hover {
+      background: #2a2a2a;
+      border-color: #8b0000;
+      color: #8b0000;
+    }
+
+    @media (max-width: 768px) {
+      .title {
+        font-size: 2.5em;
+      }
+      
+      .puzzle-container {
+        padding: 1.5em;
+      }
+      
+      .answer-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .game-hud {
+        flex-direction: column;
+        gap: 0.5em;
+        padding: 1em;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="app-container">
+   <div class="noise-overlay"></div><div id="mainMenu" class="screen active">
+    <h1 class="title" id="gameTitle">Shadow Enigma</h1>
+    <p class="subtitle" id="gameSubtitle">A Dark Puzzle Adventure</p><button class="menu-button" id="startButton">Start Game</button> <button class="menu-button" id="continueButton" disabled>Continue</button> <button class="menu-button" id="settingsButton">Settings</button> <button class="menu-button" id="exitButton">Exit</button>
+   </div><div id="settingsScreen" class="screen"><button class="back-button" id="settingsBackButton">Back</button>
+    <div class="settings-panel">
+     <h2 class="puzzle-title">Settings</h2>
+     <div class="setting-row"><label class="setting-label">Audio</label>
+      <div class="setting-control"><button class="toggle-button active" id="audioToggle">ON</button>
+      </div>
+     </div>
+     <div class="setting-row"><label class="setting-label">Brightness: <span id="brightnessValue">50</span>%</label>
+      <div class="setting-control"><input type="range" id="brightnessSlider" min="30" max="100" value="50">
+      </div>
+     </div>
+     <div class="setting-row"><label class="setting-label">Timer Difficulty</label>
+      <div class="setting-control"><select id="timerDifficulty"> <option value="easy">Easy (More Time)</option> <option value="normal" selected>Normal</option> <option value="hard">Hard (Less Time)</option> </select>
+      </div>
+     </div>
+    </div>
+   </div><div id="gameScreen" class="screen">
+    <div class="game-hud">
+     <div class="hud-item">
+      Level: <span class="hud-value" id="levelDisplay">1</span>
+     </div>
+     <div class="hud-item timer" id="timerDisplay">
+      60
+     </div>
+     <div class="hud-item">
+      Failures: <span class="hud-value" id="failureDisplay">0</span>
+     </div>
+    </div>
+    <div class="enemy-container">
+     <div class="enemy-name" id="enemyName">
+      Shadow Beast
+     </div>
+     <div class="health-bar">
+      <div class="health-text" id="healthText">
+       100 / 100
+      </div>
+      <div class="health-fill" id="healthFill" style="width: 100%"></div>
+     </div>
+    </div>
+    <div class="puzzle-container" id="puzzleContainer"></div>
+   </div><div id="endingScreen" class="screen">
+    <div class="ending-screen">
+     <h1 class="ending-title" id="endingTitle">The End</h1>
+     <p class="ending-description" id="endingDescription"></p>
+     <div class="stats-container">
+      <h3 class="puzzle-title" style="font-size: 1.5em; margin-bottom: 1em;">Final Statistics</h3>
+      <div class="stat-row"><span>Total Time:</span> <span class="hud-value" id="finalTime">0</span>
+      </div>
+      <div class="stat-row"><span>Failures:</span> <span class="hud-value" id="finalFailures">0</span>
+      </div>
+      <div class="stat-row"><span>Critical Hits:</span> <span class="hud-value" id="finalCriticals">0</span>
+      </div>
+     </div><button class="menu-button" id="returnToMenuButton">Return to Menu</button>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      game_title: "Shadow Enigma",
+      game_subtitle: "A Dark Puzzle Adventure",
+      menu_start: "Start Game",
+      menu_continue: "Continue",
+      menu_settings: "Settings",
+      menu_exit: "Exit",
+      background_color: "#0a0a0a",
+      surface_color: "#1a1a1a",
+      text_color: "#999999",
+      primary_action_color: "#8b0000",
+      secondary_action_color: "#333333",
+      font_family: "Courier New",
+      font_size: 16
+    };
+
+    let gameState = {
+      currentLevel: 1,
+      bossPhase: 0,
+      totalTimeSpent: 0,
+      failures: 0,
+      criticalHits: 0,
+      completed: false,
+      endingType: '',
+      enemyHealth: 100,
+      enemyMaxHealth: 100,
+      timer: null,
+      timeRemaining: 60,
+      puzzleStartTime: 0,
+      settings: {
+        audio: true,
+        brightness: 50,
+        timerDifficulty: 'normal'
+      }
+    };
+
+    const puzzles = [
+      // Level 1-3: Basic Logic
+      {
+        level: 1,
+        type: 'logic',
+        enemy: 'Shadow Beast',
+        question: 'If all shadows are dark, and this creature is a shadow, what must be true?',
+        answers: ['It is dark', 'It is light', 'It has no form', 'It is visible'],
+        correct: 0,
+        timeLimit: 60
+      },
+      {
+        level: 2,
+        type: 'logic',
+        enemy: 'Void Wraith',
+        question: 'Three candles burn in the darkness. You blow one out. How many remain lit?',
+        answers: ['Three', 'Two', 'One', 'None'],
+        correct: 1,
+        timeLimit: 50
+      },
+      {
+        level: 3,
+        type: 'logic',
+        enemy: 'Dark Phantom',
+        question: 'What can travel through darkness without being seen, touch without being felt, and whisper without speaking?',
+        answers: ['Wind', 'Light', 'Shadow', 'Time'],
+        correct: 0,
+        timeLimit: 50
+      },
+      // Level 4-6: Pattern & Symbol
+      {
+        level: 4,
+        type: 'pattern',
+        enemy: 'Pattern Keeper',
+        question: 'Select the cells to complete the pattern (diagonal line from top-left to bottom-right):',
+        correctPattern: [0, 4, 8],
+        timeLimit: 45
+      },
+      {
+        level: 5,
+        type: 'symbol',
+        enemy: 'Symbol Guardian',
+        question: 'Enter the sequence shown: ∆ ○ ◊ ∆',
+        correctSequence: ['∆', '○', '◊', '∆'],
+        symbols: ['∆', '○', '◊', '□'],
+        timeLimit: 45
+      },
+      {
+        level: 6,
+        type: 'memory',
+        enemy: 'Memory Shade',
+        question: 'Remember the sequence (it will flash):',
+        sequence: ['7', '3', '9', '2', '5'],
+        timeLimit: 40
+      },
+      // Level 7-9: Combined
+      {
+        level: 7,
+        type: 'logic',
+        enemy: 'Enigma Wraith',
+        question: 'In a room with no windows or doors, there is a mirror and a table. How do you escape?',
+        answers: ['Look in mirror, see what you saw, use saw to cut table in half, two halves make a whole, escape through hole', 'Break the mirror', 'Wait for help', 'There is no escape'],
+        correct: 0,
+        timeLimit: 40
+      },
+      {
+        level: 8,
+        type: 'pattern',
+        enemy: 'Chaos Entity',
+        question: 'Complete the X pattern (corners and center):',
+        correctPattern: [0, 2, 4, 6, 8],
+        timeLimit: 35
+      },
+      {
+        level: 9,
+        type: 'logic',
+        enemy: 'Paradox Beast',
+        question: 'What is always in front of you but cannot be seen?',
+        answers: ['The future', 'The past', 'Air', 'Death'],
+        correct: 0,
+        timeLimit: 35
+      },
+      // Level 10: Complex
+      {
+        level: 10,
+        type: 'complex',
+        enemy: 'Dark Oracle',
+        question: 'Solve: If darkness = 8, shadow = 6, void = 4, what does enigma equal?',
+        answer: '6',
+        hint: 'Count the letters',
+        timeLimit: 30
+      }
+    ];
+
+    const bossPuzzles = [
+      {
+        phase: 1,
+        type: 'logic',
+        question: 'I am the beginning of eternity, the end of time and space. What am I?',
+        answers: ['The letter E', 'Death', 'God', 'Nothing'],
+        correct: 0,
+        timeLimit: 25
+      },
+      {
+        phase: 2,
+        type: 'pattern',
+        question: 'Select all corner cells:',
+        correctPattern: [0, 2, 6, 8],
+        timeLimit: 20
+      },
+      {
+        phase: 3,
+        type: 'memory',
+        question: 'Final sequence to seal the darkness:',
+        sequence: ['◊', '∆', '○', '□', '∆', '◊'],
+        symbols: ['∆', '○', '◊', '□'],
+        timeLimit: 15
+      }
+    ];
+
+    const dataHandler = {
+      async onDataChanged(data) {
+        if (data.length > 0) {
+          const savedGame = data[0];
+          gameState.currentLevel = savedGame.current_level || 1;
+          gameState.bossPhase = savedGame.boss_phase || 0;
+          gameState.totalTimeSpent = savedGame.total_time_spent || 0;
+          gameState.failures = savedGame.failures || 0;
+          gameState.criticalHits = savedGame.critical_hits || 0;
+          gameState.completed = savedGame.completed || false;
+          gameState.endingType = savedGame.ending_type || '';
+          gameState.settings.audio = savedGame.settings_audio !== false;
+          gameState.settings.brightness = savedGame.settings_brightness || 50;
+          gameState.settings.timerDifficulty = savedGame.settings_timer || 'normal';
+          
+          updateContinueButton();
+          updateSettingsUI();
+        }
+      }
+    };
+
+    async function saveGame() {
+      const saveData = {
+        current_level: gameState.currentLevel,
+        boss_phase: gameState.bossPhase,
+        total_time_spent: gameState.totalTimeSpent,
+        failures: gameState.failures,
+        critical_hits: gameState.criticalHits,
+        completed: gameState.completed,
+        ending_type: gameState.endingType,
+        settings_audio: gameState.settings.audio,
+        settings_brightness: gameState.settings.brightness,
+        settings_timer: gameState.settings.timerDifficulty
+      };
+
+      const existingData = await getCurrentSave();
+      if (existingData) {
+        const result = await window.dataSdk.update({ ...saveData, __backendId: existingData.__backendId });
+        if (!result.isOk) {
+          console.error('Failed to update save');
+        }
+      } else {
+        const result = await window.dataSdk.create(saveData);
+        if (!result.isOk) {
+          console.error('Failed to create save');
+        }
+      }
+    }
+
+    async function getCurrentSave() {
+      return new Promise((resolve) => {
+        const checkData = () => {
+          if (window.dataSdk && window.dataSdk.config) {
+            const data = window.dataSdk.config.data || [];
+            resolve(data.length > 0 ? data[0] : null);
+          } else {
+            setTimeout(checkData, 100);
+          }
+        };
+        checkData();
+      });
+    }
+
+    function updateContinueButton() {
+      const continueBtn = document.getElementById('continueButton');
+      if (gameState.currentLevel > 1 || gameState.totalTimeSpent > 0) {
+        continueBtn.disabled = false;
+      }
+    }
+
+    function switchScreen(hideId, showId) {
+      document.getElementById(hideId).classList.remove('active');
+      document.getElementById(showId).classList.add('active');
+    }
+
+    function applyBrightness() {
+      const brightness = gameState.settings.brightness / 100;
+      document.querySelector('.app-container').style.filter = `brightness(${brightness})`;
+    }
+
+    function updateSettingsUI() {
+      document.getElementById('audioToggle').textContent = gameState.settings.audio ? 'ON' : 'OFF';
+      document.getElementById('audioToggle').classList.toggle('active', gameState.settings.audio);
+      document.getElementById('brightnessSlider').value = gameState.settings.brightness;
+      document.getElementById('brightnessValue').textContent = gameState.settings.brightness;
+      document.getElementById('timerDifficulty').value = gameState.settings.timerDifficulty;
+      applyBrightness();
+    }
+
+    function getTimeLimit(baseTime) {
+      const multipliers = { easy: 1.5, normal: 1, hard: 0.7 };
+      return Math.floor(baseTime * multipliers[gameState.settings.timerDifficulty]);
+    }
+
+    function startTimer(timeLimit) {
+      gameState.timeRemaining = getTimeLimit(timeLimit);
+      gameState.puzzleStartTime = Date.now();
+      
+      const timerDisplay = document.getElementById('timerDisplay');
+      
+      if (gameState.timer) clearInterval(gameState.timer);
+      
+      gameState.timer = setInterval(() => {
+        gameState.timeRemaining--;
+        timerDisplay.textContent = gameState.timeRemaining;
+        
+        if (gameState.timeRemaining <= 10) {
+          timerDisplay.classList.add('warning');
+        }
+        
+        if (gameState.timeRemaining <= 0) {
+          clearInterval(gameState.timer);
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (gameState.timer) {
+        clearInterval(gameState.timer);
+        gameState.timer = null;
+      }
+    }
+
+    function calculateDamage(timeTaken, timeLimit) {
+      const timeRatio = timeTaken / timeLimit;
+      
+      // FIXED: Damage set to 100 to ensure 1-hit KO per level
+      if (timeRatio < 0.3) {
+        gameState.criticalHits++;
+        return { damage: 100, type: 'CRITICAL' };
+      } else if (timeRatio < 0.7) {
+        return { damage: 100, type: 'NORMAL' };
+      } else {
+        return { damage: 100, type: 'LOW' };
+      }
+    }
+
+    function showDamageText(damage, type) {
+      const damageEl = document.createElement('div');
+      damageEl.className = 'damage-text';
+      damageEl.textContent = `${type}! -${damage}`;
+      damageEl.style.left = '50%';
+      damageEl.style.top = '30%';
+      damageEl.style.transform = 'translateX(-50%)';
+      document.body.appendChild(damageEl);
+      
+      setTimeout(() => damageEl.remove(), 1000);
+    }
+
+    function updateEnemyHealth(damage) {
+      gameState.enemyHealth = Math.max(0, gameState.enemyHealth - damage);
+      const healthPercentage = (gameState.enemyHealth / gameState.enemyMaxHealth) * 100;
+      
+      document.getElementById('healthFill').style.width = `${healthPercentage}%`;
+      document.getElementById('healthText').textContent = `${gameState.enemyHealth} / ${gameState.enemyMaxHealth}`;
+      
+      if (gameState.enemyHealth <= 0) {
+        setTimeout(() => nextLevel(), 1000);
+      }
+    }
+
+    function handleTimeout() {
+      gameState.failures++;
+      document.getElementById('failureDisplay').textContent = gameState.failures;
+      
+      showMessage('Time\'s up! You failed...', () => {
+        endGame('bad');
+      });
+    }
+
+    function showMessage(text, callback) {
+      const overlay = document.createElement('div');
+      overlay.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.95);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+        animation: fadeIn 0.3s ease;
+      `;
+      
+      const messageBox = document.createElement('div');
+      messageBox.style.cssText = `
+        background: #0f0f0f;
+        border: 3px solid #333;
+        padding: 3em;
+        text-align: center;
+        max-width: 500px;
+      `;
+      
+      const messageText = document.createElement('p');
+      messageText.style.cssText = `
+        font-size: 1.5em;
+        color: #8b0000;
+        margin-bottom: 2em;
+      `;
+      messageText.textContent = text;
+      
+      const continueBtn = document.createElement('button');
+      continueBtn.className = 'menu-button';
+      continueBtn.textContent = 'Continue';
+      continueBtn.onclick = () => {
+        overlay.remove();
+        if (callback) callback();
+      };
+      
+      messageBox.appendChild(messageText);
+      messageBox.appendChild(continueBtn);
+      overlay.appendChild(messageBox);
+      document.body.appendChild(overlay);
+    }
+
+    function renderLogicPuzzle(puzzle) {
+      const container = document.getElementById('puzzleContainer');
+      container.innerHTML = `
+        <h2 class="puzzle-title">${puzzle.enemy}</h2>
+        <p class="puzzle-question">${puzzle.question}</p>
+        <div class="answer-grid">
+          ${puzzle.answers.map((answer, idx) => `
+            <button class="answer-button" data-index="${idx}">${answer}</button>
+          `).join('')}
+        </div>
+      `;
+      
+      container.querySelectorAll('.answer-button').forEach(btn => {
+        btn.addEventListener('click', () => handleLogicAnswer(parseInt(btn.dataset.index), puzzle));
+      });
+    }
+
+    function handleLogicAnswer(selectedIndex, puzzle) {
+      stopTimer();
+      const timeTaken = (Date.now() - gameState.puzzleStartTime) / 1000;
+      gameState.totalTimeSpent += timeTaken;
+      
+      const buttons = document.querySelectorAll('.answer-button');
+      buttons.forEach(btn => btn.disabled = true);
+      
+      if (selectedIndex === puzzle.correct) {
+        buttons[selectedIndex].classList.add('correct');
+        const damageInfo = calculateDamage(timeTaken, getTimeLimit(puzzle.timeLimit));
+        showDamageText(damageInfo.damage, damageInfo.type);
+        updateEnemyHealth(damageInfo.damage);
+      } else {
+        buttons[selectedIndex].classList.add('wrong');
+        buttons[puzzle.correct].classList.add('correct');
+        gameState.failures++;
+        document.getElementById('failureDisplay').textContent = gameState.failures;
+        showMessage('Wrong answer! You failed...', () => {
+          endGame('bad');
+        });
+      }
+    }
+
+    function renderPatternPuzzle(puzzle) {
+      const container = document.getElementById('puzzleContainer');
+      container.innerHTML = `
+        <h2 class="puzzle-title">${puzzle.enemy}</h2>
+        <p class="puzzle-question">${puzzle.question}</p>
+        <div class="pattern-grid" id="patternGrid">
+          ${Array(9).fill(0).map((_, idx) => `
+            <div class="pattern-cell" data-index="${idx}"></div>
+          `).join('')}
+        </div>
+        <button class="submit-button" id="submitPattern">Submit Pattern</button>
+      `;
+      
+      const selectedCells = new Set();
+      
+      container.querySelectorAll('.pattern-cell').forEach(cell => {
+        cell.addEventListener('click', () => {
+          const index = parseInt(cell.dataset.index);
+          if (selectedCells.has(index)) {
+            selectedCells.delete(index);
+            cell.classList.remove('active');
+          } else {
+            selectedCells.add(index);
+            cell.classList.add('active');
+          }
+        });
+      });
+      
+      document.getElementById('submitPattern').addEventListener('click', () => {
+        handlePatternAnswer(Array.from(selectedCells), puzzle);
+      });
+    }
+
+    function handlePatternAnswer(selected, puzzle) {
+      stopTimer();
+      const timeTaken = (Date.now() - gameState.puzzleStartTime) / 1000;
+      gameState.totalTimeSpent += timeTaken;
+      
+      const correct = selected.length === puzzle.correctPattern.length &&
+                      selected.every(idx => puzzle.correctPattern.includes(idx));
+      
+      if (correct) {
+        const damageInfo = calculateDamage(timeTaken, getTimeLimit(puzzle.timeLimit));
+        showDamageText(damageInfo.damage, damageInfo.type);
+        updateEnemyHealth(damageInfo.damage);
+      } else {
+        gameState.failures++;
+        document.getElementById('failureDisplay').textContent = gameState.failures;
+        showMessage('Wrong pattern! You failed...', () => {
+          endGame('bad');
+        });
+      }
+    }
+
+    function renderSymbolPuzzle(puzzle) {
+      const container = document.getElementById('puzzleContainer');
+      container.innerHTML = `
+        <h2 class="puzzle-title">${puzzle.enemy}</h2>
+        <p class="puzzle-question">${puzzle.question}</p>
+        <div class="memory-sequence" id="selectedSequence"></div>
+        <div class="symbol-options">
+          ${puzzle.symbols.map(symbol => `
+            <button class="symbol-button" data-symbol="${symbol}">${symbol}</button>
+          `).join('')}
+        </div>
+        <button class="submit-button" id="submitSymbol">Submit Sequence</button>
+      `;
+      
+      const selectedSymbols = [];
+      const sequenceDisplay = document.getElementById('selectedSequence');
+      
+      container.querySelectorAll('.symbol-button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const symbol = btn.dataset.symbol;
+          selectedSymbols.push(symbol);
+          
+          const item = document.createElement('div');
+          item.className = 'memory-item';
+          item.textContent = symbol;
+          sequenceDisplay.appendChild(item);
+        });
+      });
+      
+      document.getElementById('submitSymbol').addEventListener('click', () => {
+        handleSymbolAnswer(selectedSymbols, puzzle.correctSequence);
+      });
+    }
+
+    function handleSymbolAnswer(selected, correct) {
+      stopTimer();
+      const timeTaken = (Date.now() - gameState.puzzleStartTime) / 1000;
+      gameState.totalTimeSpent += timeTaken;
+      
+      const isCorrect = selected.length === correct.length &&
+                        selected.every((symbol, idx) => symbol === correct[idx]);
+      
+      if (isCorrect) {
+        const puzzle = puzzles.find(p => p.level === gameState.currentLevel) || bossPuzzles[gameState.bossPhase - 1];
+        const damageInfo = calculateDamage(timeTaken, getTimeLimit(puzzle.timeLimit));
+        showDamageText(damageInfo.damage, damageInfo.type);
+        updateEnemyHealth(damageInfo.damage);
+      } else {
+        gameState.failures++;
+        document.getElementById('failureDisplay').textContent = gameState.failures;
+        showMessage('Wrong sequence! You failed...', () => {
+          endGame('bad');
+        });
+      }
+    }
+
+    function renderMemoryPuzzle(puzzle) {
+      const container = document.getElementById('puzzleContainer');
+      container.innerHTML = `
+        <h2 class="puzzle-title">${puzzle.enemy}</h2>
+        <p class="puzzle-question">${puzzle.question}</p>
+        <div class="memory-sequence" id="memorySequence">
+          ${puzzle.sequence.map(item => `
+            <div class="memory-item">${item}</div>
+          `).join('')}
+        </div>
+        <input type="text" class="input-field" id="memoryInput" placeholder="Enter sequence (e.g., 73925)" style="display: none;">
+        <button class="submit-button" id="submitMemory" style="display: none;">Submit</button>
+      `;
+      
+      setTimeout(() => {
+        const items = document.querySelectorAll('.memory-item');
+        let index = 0;
+        
+        const flashInterval = setInterval(() => {
+          if (index > 0) {
+            items[index - 1].classList.remove('flash');
+          }
+          
+          if (index < items.length) {
+            items[index].classList.add('flash');
+            index++;
+          } else {
+            clearInterval(flashInterval);
+            setTimeout(() => {
+              items.forEach(item => item.textContent = '?');
+              document.getElementById('memoryInput').style.display = 'block';
+              document.getElementById('submitMemory').style.display = 'block';
+              startTimer(puzzle.timeLimit);
+            }, 500);
+          }
+        }, 800);
+      }, 1000);
+      
+      setTimeout(() => {
+        document.getElementById('submitMemory').addEventListener('click', () => {
+          const input = document.getElementById('memoryInput').value.trim();
+          handleMemoryAnswer(input, puzzle.sequence.join(''));
+        });
+      }, 100);
+    }
+
+    function handleMemoryAnswer(input, correct) {
+      stopTimer();
+      const timeTaken = (Date.now() - gameState.puzzleStartTime) / 1000;
+      gameState.totalTimeSpent += timeTaken;
+      
+      if (input === correct) {
+        const puzzle = puzzles.find(p => p.level === gameState.currentLevel) || bossPuzzles[gameState.bossPhase - 1];
+        const damageInfo = calculateDamage(timeTaken, getTimeLimit(puzzle.timeLimit));
+        showDamageText(damageInfo.damage, damageInfo.type);
+        updateEnemyHealth(damageInfo.damage);
+      } else {
+        gameState.failures++;
+        document.getElementById('failureDisplay').textContent = gameState.failures;
+        showMessage('Wrong sequence! You failed...', () => {
+          endGame('bad');
+        });
+      }
+    }
+
+    function renderComplexPuzzle(puzzle) {
+      const container = document.getElementById('puzzleContainer');
+      container.innerHTML = `
+        <h2 class="puzzle-title">${puzzle.enemy}</h2>
+        <p class="puzzle-question">${puzzle.question}</p>
+        <p class="puzzle-question" style="font-size: 1em; color: #666; margin-top: 1em;">Hint: ${puzzle.hint}</p>
+        <input type="text" class="input-field" id="complexInput" placeholder="Enter your answer">
+        <button class="submit-button" id="submitComplex">Submit Answer</button>
+      `;
+      
+      document.getElementById('submitComplex').addEventListener('click', () => {
+        const input = document.getElementById('complexInput').value.trim();
+        handleComplexAnswer(input, puzzle.answer);
+      });
+    }
+
+    function handleComplexAnswer(input, correct) {
+      stopTimer();
+      const timeTaken = (Date.now() - gameState.puzzleStartTime) / 1000;
+      gameState.totalTimeSpent += timeTaken;
+      
+      if (input === correct) {
+        const puzzle = puzzles.find(p => p.level === gameState.currentLevel);
+        const damageInfo = calculateDamage(timeTaken, getTimeLimit(puzzle.timeLimit));
+        showDamageText(damageInfo.damage, damageInfo.type);
+        updateEnemyHealth(damageInfo.damage);
+      } else {
+        gameState.failures++;
+        document.getElementById('failureDisplay').textContent = gameState.failures;
+        showMessage('Wrong answer! You failed...', () => {
+          endGame('bad');
+        });
+      }
+    }
+
+    function loadLevel(levelNum) {
+      document.getElementById('timerDisplay').classList.remove('warning');
+      
+      if (levelNum <= 10) {
+        const puzzle = puzzles.find(p => p.level === levelNum);
+        gameState.enemyHealth = 100;
+        gameState.enemyMaxHealth = 100;
+        
+        document.getElementById('levelDisplay').textContent = levelNum;
+        document.getElementById('enemyName').textContent = puzzle.enemy;
+        document.getElementById('healthFill').style.width = '100%';
+        document.getElementById('healthText').textContent = '100 / 100';
+        
+        if (puzzle.type === 'logic') {
+          renderLogicPuzzle(puzzle);
+        } else if (puzzle.type === 'pattern') {
+          renderPatternPuzzle(puzzle);
+        } else if (puzzle.type === 'symbol') {
+          renderSymbolPuzzle(puzzle);
+        } else if (puzzle.type === 'memory') {
+          renderMemoryPuzzle(puzzle);
+        } else if (puzzle.type === 'complex') {
+          renderComplexPuzzle(puzzle);
+        }
+        
+        if (puzzle.type !== 'memory') {
+          startTimer(puzzle.timeLimit);
+        }
+      } else {
+        loadBossLevel();
+      }
+    }
+
+    function loadBossLevel() {
+      if (gameState.bossPhase === 0) {
+        gameState.bossPhase = 1;
+        gameState.enemyHealth = 100;
+        gameState.enemyMaxHealth = 100;
+        
+        document.getElementById('levelDisplay').textContent = 'BOSS';
+        document.getElementById('enemyName').textContent = 'The Eternal Shadow';
+        document.getElementById('healthFill').style.width = '100%';
+        document.getElementById('healthText').textContent = '100 / 100';
+        
+        showMessage('Final Battle: The Eternal Shadow', () => {
+          loadBossPhase(1);
+        });
+      } else {
+        loadBossPhase(gameState.bossPhase);
+      }
+    }
+
+    function loadBossPhase(phase) {
+      if (phase > 3) {
+        endGame('good');
+        return;
+      }
+      
+      const bossPuzzle = bossPuzzles[phase - 1];
+      document.getElementById('timerDisplay').classList.remove('warning');
+      
+      if (bossPuzzle.type === 'logic') {
+        const puzzle = { ...bossPuzzle, enemy: `Phase ${phase}`, answers: bossPuzzle.answers, correct: bossPuzzle.correct };
+        renderLogicPuzzle(puzzle);
+        startTimer(bossPuzzle.timeLimit);
+      } else if (bossPuzzle.type === 'pattern') {
+        const puzzle = { ...bossPuzzle, enemy: `Phase ${phase}`, correctPattern: bossPuzzle.correctPattern };
+        renderPatternPuzzle(puzzle);
+        startTimer(bossPuzzle.timeLimit);
+      } else if (bossPuzzle.type === 'memory') {
+        const puzzle = { ...bossPuzzle, enemy: `Phase ${phase}`, sequence: bossPuzzle.sequence, symbols: bossPuzzle.symbols };
+        
+        const container = document.getElementById('puzzleContainer');
+        container.innerHTML = `
+          <h2 class="puzzle-title">Phase ${phase}</h2>
+          <p class="puzzle-question">${bossPuzzle.question}</p>
+          <div class="memory-sequence" id="memorySequence">
+            ${bossPuzzle.sequence.map(item => `
+              <div class="memory-item">${item}</div>
+            `).join('')}
+          </div>
+          <div class="memory-sequence" id="selectedSequence" style="display: none;"></div>
+          <div class="symbol-options" id="symbolOptions" style="display: none;">
+            ${bossPuzzle.symbols.map(symbol => `
+              <button class="symbol-button" data-symbol="${symbol}">${symbol}</button>
+            `).join('')}
+          </div>
+          <button class="submit-button" id="submitSymbol" style="display: none;">Submit Sequence</button>
+        `;
+        
+        setTimeout(() => {
+          const items = document.querySelectorAll('.memory-item');
+          let index = 0;
+          
+          const flashInterval = setInterval(() => {
+            if (index > 0) {
+              items[index - 1].classList.remove('flash');
+            }
+            
+            if (index < items.length) {
+              items[index].classList.add('flash');
+              index++;
+            } else {
+              clearInterval(flashInterval);
+              setTimeout(() => {
+                document.getElementById('memorySequence').style.display = 'none';
+                document.getElementById('selectedSequence').style.display = 'flex';
+                document.getElementById('symbolOptions').style.display = 'flex';
+                document.getElementById('submitSymbol').style.display = 'block';
+                
+                const selectedSymbols = [];
+                const sequenceDisplay = document.getElementById('selectedSequence');
+                
+                document.querySelectorAll('.symbol-button').forEach(btn => {
+                  btn.addEventListener('click', () => {
+                    const symbol = btn.dataset.symbol;
+                    selectedSymbols.push(symbol);
+                    
+                    const item = document.createElement('div');
+                    item.className = 'memory-item';
+                    item.textContent = symbol;
+                    sequenceDisplay.appendChild(item);
+                  });
+                });
+                
+                document.getElementById('submitSymbol').addEventListener('click', () => {
+                  handleSymbolAnswer(selectedSymbols, bossPuzzle.sequence);
+                });
+                
+                startTimer(bossPuzzle.timeLimit);
+              }, 500);
+            }
+          }, 600);
+        }, 1000);
+      }
+    }
+
+    function nextLevel() {
+      if (gameState.currentLevel <= 10) {
+        saveGame();
+        
+        if (gameState.currentLevel === 10) {
+          gameState.currentLevel = 11;
+          loadBossLevel();
+        } else {
+          gameState.currentLevel++;
+          showMessage(`Level ${gameState.currentLevel - 1} Complete!`, () => {
+            loadLevel(gameState.currentLevel);
+          });
+        }
+      } else {
+        if (gameState.enemyHealth <= 0) {
+          gameState.bossPhase++;
+          if (gameState.bossPhase > 3) {
+            endGame('good');
+          } else {
+            gameState.enemyHealth = 100;
+            document.getElementById('healthFill').style.width = '100%';
+            document.getElementById('healthText').textContent = '100 / 100';
+            showMessage(`Phase ${gameState.bossPhase - 1} Complete!`, () => {
+              loadBossPhase(gameState.bossPhase);
+            });
+          }
+        }
+      }
+    }
+
+    function endGame(endingType) {
+      stopTimer();
+      gameState.completed = true;
+      gameState.endingType = endingType;
+      saveGame();
+      
+      const endingTitle = document.getElementById('endingTitle');
+      const endingDesc = document.getElementById('endingDescription');
+      
+      if (endingType === 'good') {
+        endingTitle.textContent = 'Light Prevails';
+        endingTitle.className = 'ending-title good';
+        endingDesc.textContent = 'Through cunning and resolve, you have vanquished the eternal darkness. The shadows recede, and light begins to return to this forsaken realm. Your mind proved stronger than the void itself.';
+      } else {
+        endingTitle.textContent = 'Consumed by Shadow';
+        endingTitle.className = 'ending-title bad';
+        endingDesc.textContent = 'The darkness was too great, your time too short. The shadows have claimed another soul, and the realm sinks deeper into eternal night. Perhaps in another timeline, you might have prevailed...';
+      }
+      
+      document.getElementById('finalTime').textContent = `${Math.floor(gameState.totalTimeSpent)}s`;
+      document.getElementById('finalFailures').textContent = gameState.failures;
+      document.getElementById('finalCriticals').textContent = gameState.criticalHits;
+      
+      switchScreen('gameScreen', 'endingScreen');
+    }
+
+    function startNewGame() {
+      gameState = {
+        currentLevel: 1,
+        bossPhase: 0,
+        totalTimeSpent: 0,
+        failures: 0,
+        criticalHits: 0,
+        completed: false,
+        endingType: '',
+        enemyHealth: 100,
+        enemyMaxHealth: 100,
+        timer: null,
+        timeRemaining: 60,
+        puzzleStartTime: 0,
+        settings: gameState.settings
+      };
+      
+      document.getElementById('failureDisplay').textContent = '0';
+      
+      switchScreen('mainMenu', 'gameScreen');
+      loadLevel(1);
+      saveGame();
+    }
+
+    function continueGame() {
+      switchScreen('mainMenu', 'gameScreen');
+      document.getElementById('failureDisplay').textContent = gameState.failures;
+      
+      if (gameState.currentLevel <= 10) {
+        loadLevel(gameState.currentLevel);
+      } else {
+        loadBossLevel();
+      }
+    }
+
+    // Event Listeners
+    document.getElementById('startButton').addEventListener('click', startNewGame);
+    document.getElementById('continueButton').addEventListener('click', continueGame);
+    document.getElementById('settingsButton').addEventListener('click', () => {
+      switchScreen('mainMenu', 'settingsScreen');
+    });
+    
+    document.getElementById('exitButton').addEventListener('click', () => {
+      const overlay = document.createElement('div');
+      overlay.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.95);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+      `;
+      
+      const messageBox = document.createElement('div');
+      messageBox.style.cssText = `
+        background: #0f0f0f;
+        border: 3px solid #333;
+        padding: 3em;
+        text-align: center;
+      `;
+      
+      const messageText = document.createElement('p');
+      messageText.style.cssText = `
+        font-size: 1.5em;
+        color: #8b0000;
+        margin-bottom: 2em;
+      `;
+      messageText.textContent = 'Thanks for playing Shadow Enigma';
+      
+      const okBtn = document.createElement('button');
+      okBtn.className = 'menu-button';
+      okBtn.textContent = 'OK';
+      okBtn.onclick = () => overlay.remove();
+      
+      messageBox.appendChild(messageText);
+      messageBox.appendChild(okBtn);
+      overlay.appendChild(messageBox);
+      document.body.appendChild(overlay);
+    });
+    
+    document.getElementById('settingsBackButton').addEventListener('click', () => {
+      saveGame();
+      switchScreen('settingsScreen', 'mainMenu');
+    });
+    
+    document.getElementById('audioToggle').addEventListener('click', (e) => {
+      gameState.settings.audio = !gameState.settings.audio;
+      e.target.textContent = gameState.settings.audio ? 'ON' : 'OFF';
+      e.target.classList.toggle('active');
+    });
+    
+    document.getElementById('brightnessSlider').addEventListener('input', (e) => {
+      gameState.settings.brightness = parseInt(e.target.value);
+      document.getElementById('brightnessValue').textContent = gameState.settings.brightness;
+      applyBrightness();
+    });
+    
+    document.getElementById('timerDifficulty').addEventListener('change', (e) => {
+      gameState.settings.timerDifficulty = e.target.value;
+    });
+    
+    document.getElementById('returnToMenuButton').addEventListener('click', () => {
+      switchScreen('endingScreen', 'mainMenu');
+    });
+
+    // Element SDK Integration
+    async function onConfigChange(config) {
+      const titleEl = document.getElementById('gameTitle');
+      const subtitleEl = document.getElementById('gameSubtitle');
+      const startBtn = document.getElementById('startButton');
+      const continueBtn = document.getElementById('continueButton');
+      const settingsBtn = document.getElementById('settingsButton');
+      const exitBtn = document.getElementById('exitButton');
+
+      if (titleEl) titleEl.textContent = config.game_title || defaultConfig.game_title;
+      if (subtitleEl) subtitleEl.textContent = config.game_subtitle || defaultConfig.game_subtitle;
+      if (startBtn) startBtn.textContent = config.menu_start || defaultConfig.menu_start;
+      if (continueBtn) continueBtn.textContent = config.menu_continue || defaultConfig.menu_continue;
+      if (settingsBtn) settingsBtn.textContent = config.menu_settings || defaultConfig.menu_settings;
+      if (exitBtn) exitBtn.textContent = config.menu_exit || defaultConfig.menu_exit;
+
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseFontStack = 'monospace';
+      document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+
+      const baseSize = config.font_size || defaultConfig.font_size;
+      const appContainer = document.querySelector('.app-container');
+      if (appContainer) {
+        appContainer.style.background = `linear-gradient(135deg, ${config.background_color || defaultConfig.background_color} 0%, ${config.surface_color || defaultConfig.surface_color} 50%, ${config.background_color || defaultConfig.background_color} 100%)`;
+      }
+
+      document.documentElement.style.setProperty('--base-font-size', `${baseSize}px`);
+      document.body.style.fontSize = `${baseSize}px`;
+      document.body.style.color = config.text_color || defaultConfig.text_color;
+
+      const style = document.createElement('style');
+      style.textContent = `
+        .title { color: ${config.primary_action_color || defaultConfig.primary_action_color}; font-size: ${baseSize * 4}px; }
+        .subtitle { color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.2}px; }
+        .menu-button { background: ${config.surface_color || defaultConfig.surface_color}; border-color: ${config.secondary_action_color || defaultConfig.secondary_action_color}; color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.2}px; }
+        .menu-button:hover { border-color: ${config.primary_action_color || defaultConfig.primary_action_color}; color: ${config.primary_action_color || defaultConfig.primary_action_color}; }
+        .puzzle-title { color: ${config.primary_action_color || defaultConfig.primary_action_color}; font-size: ${baseSize * 2}px; }
+        .puzzle-question { color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.3}px; }
+        .hud-item { color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.2}px; }
+        .hud-value { color: ${config.primary_action_color || defaultConfig.primary_action_color}; }
+        .timer { color: ${config.primary_action_color || defaultConfig.primary_action_color}; font-size: ${baseSize * 2}px; }
+        .enemy-name { color: ${config.primary_action_color || defaultConfig.primary_action_color}; font-size: ${baseSize * 1.5}px; }
+        .health-bar { background: ${config.surface_color || defaultConfig.surface_color}; border-color: ${config.secondary_action_color || defaultConfig.secondary_action_color}; }
+        .health-fill { background: linear-gradient(90deg, ${config.primary_action_color || defaultConfig.primary_action_color} 0%, ${config.surface_color || defaultConfig.surface_color} 100%); }
+        .answer-button { background: ${config.surface_color || defaultConfig.surface_color}; border-color: ${config.secondary_action_color || defaultConfig.secondary_action_color}; color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.1}px; }
+        .answer-button.correct { border-color: ${config.primary_action_color || defaultConfig.primary_action_color}; color: ${config.primary_action_color || defaultConfig.primary_action_color}; }
+        .settings-panel { background: ${config.surface_color || defaultConfig.surface_color}; border-color: ${config.secondary_action_color || defaultConfig.secondary_action_color}; }
+        .setting-label { color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.2}px; }
+        .puzzle-container { background: ${config.surface_color || defaultConfig.surface_color}; border-color: ${config.secondary_action_color || defaultConfig.secondary_action_color}; }
+        .damage-text { color: ${config.primary_action_color || defaultConfig.primary_action_color}; font-size: ${baseSize * 3}px; }
+        .ending-title.good { color: ${config.primary_action_color || defaultConfig.primary_action_color}; font-size: ${baseSize * 3}px; }
+        .ending-title.bad { color: ${config.secondary_action_color || defaultConfig.secondary_action_color}; font-size: ${baseSize * 3}px; }
+        .ending-description { color: ${config.text_color || defaultConfig.text_color}; font-size: ${baseSize * 1.3}px; }
+      `;
+      const oldStyle = document.getElementById('dynamic-style');
+      if (oldStyle) oldStyle.remove();
+      style.id = 'dynamic-style';
+      document.head.appendChild(style);
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            { get: () => config.background_color || defaultConfig.background_color, set: (v) => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+            { get: () => config.surface_color || defaultConfig.surface_color, set: (v) => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+            { get: () => config.text_color || defaultConfig.text_color, set: (v) => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+            { get: () => config.primary_action_color || defaultConfig.primary_action_color, set: (v) => { config.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+            { get: () => config.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { config.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } }
+          ],
+          borderables: [],
+          fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: (v) => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+          fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: (v) => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ['game_title', config.game_title || defaultConfig.game_title],
+          ['game_subtitle', config.game_subtitle || defaultConfig.game_subtitle],
+          ['menu_start', config.menu_start || defaultConfig.menu_start],
+          ['menu_continue', config.menu_continue || defaultConfig.menu_continue],
+          ['menu_settings', config.menu_settings || defaultConfig.menu_settings],
+          ['menu_exit', config.menu_exit || defaultConfig.menu_exit]
+        ])
+      });
+    }
+
+    // Initialize Data SDK
+    (async function initApp() {
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to initialize Data SDK');
+        }
+      }
+      
+      applyBrightness();
+    })();
+  </script>
+ </body>
+</html>
